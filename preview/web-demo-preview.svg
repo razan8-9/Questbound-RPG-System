@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="640" viewBox="0 0 1100 640" font-family="system-ui, sans-serif">
+<rect width="1100" height="640" fill="#10141f"/>
+<text x="20" y="36" font-size="24" font-weight="700" fill="#e8ecf4">Questbound — RPG Systems</text>
+<rect x="20" y="60" width="740" height="560" rx="10" fill="#4d8f43"/>
+<rect x="505.625" y="60" width="254.375" height="367.5" fill="rgba(255,217,122,.16)"/>
+<rect x="20" y="60" width="740" height="148.75" fill="rgba(20,40,30,.28)"/>
+<rect x="89.375" y="285.75" width="601.25" height="50.87500000000001" fill="#c2ad80"/>
+<rect x="364.5625" y="60" width="50.87500000000001" height="323.75" fill="#c2ad80"/>
+<text x="609.6875" y="420.5" font-size="12" font-weight="600" fill="rgba(255,255,255,.8)" text-anchor="middle">sunpetal meadow</text>
+<text x="390" y="84.5" font-size="12" font-weight="600" fill="rgba(255,255,255,.85)" text-anchor="middle">north road — wolves</text>
+<rect x="165.68750000000003" y="226.25" width="78.625" height="69.375" fill="#e8d9b0"/>
+<polygon points="158.75,226.25 205,207 251.25,226.25" fill="#a64d38"/>
+<rect x="558.8125" y="208.75" width="78.625" height="69.375" fill="#e8d9b0"/>
+<polygon points="551.875,208.75 598.125,189.5 644.375,208.75" fill="#a64d38"/>
+<rect x="96.31250000000001" y="383.75" width="78.625" height="69.375" fill="#e8d9b0"/>
+<polygon points="89.375,383.75 135.625,364.5 181.875,383.75" fill="#a64d38"/>
+<circle cx="112.5" cy="200" r="19.65625" fill="#2f7a3d"/>
+<circle cx="112.5" cy="197.375" r="13.875" fill="#3c9950"/>
+<circle cx="181.875" cy="147.5" r="19.65625" fill="#2f7a3d"/>
+<circle cx="181.875" cy="144.875" r="13.875" fill="#3c9950"/>
+<circle cx="528.75" cy="130" r="19.65625" fill="#2f7a3d"/>
+<circle cx="528.75" cy="127.375" r="13.875" fill="#3c9950"/>
+<circle cx="667.5" cy="200" r="19.65625" fill="#2f7a3d"/>
+<circle cx="667.5" cy="197.375" r="13.875" fill="#3c9950"/>
+<circle cx="89.375" cy="497.5" r="19.65625" fill="#2f7a3d"/>
+<circle cx="89.375" cy="494.875" r="13.875" fill="#3c9950"/>
+<circle cx="690.625" cy="550" r="19.65625" fill="#2f7a3d"/>
+<circle cx="690.625" cy="547.375" r="13.875" fill="#3c9950"/>
+<circle cx="297.5" cy="550" r="19.65625" fill="#2f7a3d"/>
+<circle cx="297.5" cy="547.375" r="13.875" fill="#3c9950"/>
+<circle cx="459.375" cy="567.5" r="19.65625" fill="#2f7a3d"/>
+<circle cx="459.375" cy="564.875" r="13.875" fill="#3c9950"/>
+<circle cx="635.125" cy="480" r="7.4" fill="#8c919e"/>
+<circle cx="609.558628791873" cy="453.3704175437357" r="7.4" fill="#8c919e"/>
+<circle cx="568.191371208127" cy="463.54201293581076" r="7.4" fill="#8c919e"/>
+<circle cx="568.191371208127" cy="496.45798706418924" r="7.4" fill="#8c919e"/>
+<circle cx="609.558628791873" cy="506.6295824562643" r="7.4" fill="#8c919e"/>
+<circle cx="598.125" cy="480" r="10.40625" fill="#8fd8ff"/>
+<text x="598.125" y="502.75" font-size="12" font-weight="600" fill="rgba(255,255,255,.9)" text-anchor="middle">shrine</text>
+<circle cx="575" cy="305" r="6.9375" fill="#ffd23e"/>
+<circle cx="575" cy="305" r="3.2375000000000003" fill="#ff9d2e"/>
+<circle cx="667.5" cy="322.5" r="6.9375" fill="#ffd23e"/>
+<circle cx="667.5" cy="322.5" r="3.2375000000000003" fill="#ff9d2e"/>
+<rect x="560.4375" y="496.25" width="6" height="20" fill="#8fe8ff" transform="rotate(28 563.4375 506.25)"/>
+<rect x="629.8125" y="443.75" width="6" height="20" fill="#8fe8ff" transform="rotate(28 632.8125 453.75)"/>
+<rect x="641.375" y="505" width="6" height="20" fill="#8fe8ff" transform="rotate(28 644.375 515)"/>
+<circle cx="274.375" cy="305" r="9.7125" fill="#8c4da6"/>
+<circle cx="274.375" cy="299.4" r="6.0125" fill="#f2cc9e"/>
+<text x="274.375" y="288.375" font-size="13" font-weight="600" fill="#fff" text-anchor="middle">Mira</text>
+<circle cx="528.75" cy="287.5" r="9.7125" fill="#735933"/>
+<circle cx="528.75" cy="281.9" r="6.0125" fill="#f2cc9e"/>
+<text x="528.75" y="270.875" font-size="13" font-weight="600" fill="#fff" text-anchor="middle">Bram</text>
+<ellipse cx="413.125" cy="130" rx="12.718750000000002" ry="7.862500000000001" fill="#6b707d"/>
+<circle cx="424.6875" cy="128.25" r="6.0125" fill="#565b66"/>
+<ellipse cx="482.5" cy="182.5" rx="12.718750000000002" ry="7.862500000000001" fill="#6b707d"/>
+<circle cx="494.0625" cy="180.75" r="6.0125" fill="#565b66"/>
+<ellipse cx="251.25" cy="112.5" rx="12.718750000000002" ry="7.862500000000001" fill="#6b707d"/>
+<circle cx="262.8125" cy="110.75" r="6.0125" fill="#565b66"/>
+<circle cx="355.3125" cy="196.5" r="9.7125" fill="#3373cc"/>
+<circle cx="355.3125" cy="190.90000000000003" r="6.0125" fill="#f2cc9e"/>
+<text x="355.3125" y="179.875" font-size="13" font-weight="600" fill="#fff" text-anchor="middle">You</text>
+<line x1="363.40625" y1="196.5" x2="377.28125" y2="186.875" stroke="#b08954" stroke-width="4"/>
+<rect x="780" y="60" width="300" height="112" rx="10" fill="#171d2c" stroke="#2a3350"/>
+<text x="794" y="84" font-size="13" font-weight="700" fill="#9fb0d0" text-anchor="start">CHARACTER</text>
+<text x="794" y="108" font-size="14" font-weight="400" fill="#e8ecf4" text-anchor="start">Level 2    Gold 41</text>
+<text x="794" y="129" font-size="14" font-weight="400" fill="#e8ecf4" text-anchor="start">HP 60/72    Attack 9 · Defense 2</text>
+<text x="794" y="150" font-size="14" font-weight="400" fill="#e8ecf4" text-anchor="start">XP 2/100</text>
+<rect x="780" y="184" width="300" height="118" rx="10" fill="#171d2c" stroke="#2a3350"/>
+<text x="794" y="208" font-size="13" font-weight="700" fill="#9fb0d0" text-anchor="start">QUESTS</text>
+<text x="794" y="232" font-size="14" font-weight="400" fill="#7ac74f" text-anchor="start">✓ Sunpetals for Mira</text>
+<text x="794" y="253" font-size="14" font-weight="400" fill="#e8ecf4" text-anchor="start">• The Wolf Problem</text>
+<text x="794" y="274" font-size="14" font-weight="400" fill="#e8ecf4" text-anchor="start">    Defeat wolves: 1/3</text>
+<rect x="780" y="314" width="300" height="107" rx="10" fill="#171d2c" stroke="#2a3350"/>
+<text x="794" y="338" font-size="13" font-weight="700" fill="#9fb0d0" text-anchor="start">BAG</text>
+<text x="794" y="362" font-size="14" font-weight="400" fill="#e8ecf4" text-anchor="start">★ Wooden Sword (equipped)</text>
+<text x="794" y="383" font-size="14" font-weight="400" fill="#e8ecf4" text-anchor="start">Health Potion x4</text>
+<text x="794" y="404" font-size="14" font-weight="400" fill="#e8ecf4" text-anchor="start">Wolf Pelt x1</text>
+<rect x="780" y="433" width="300" height="149" rx="10" fill="#171d2c" stroke="#2a3350"/>
+<text x="794" y="457" font-size="13" font-weight="700" fill="#9fb0d0" text-anchor="start">SYSTEMS</text>
+<text x="794" y="481" font-size="14" font-weight="400" fill="#e8ecf4" text-anchor="start">Data-driven quests + prerequisites</text>
+<text x="794" y="502" font-size="14" font-weight="400" fill="#e8ecf4" text-anchor="start">Stacking inventory · equip / use</text>
+<text x="794" y="523" font-size="14" font-weight="400" fill="#e8ecf4" text-anchor="start">Branching dialogue with effects</text>
+<text x="794" y="544" font-size="14" font-weight="400" fill="#e8ecf4" text-anchor="start">XP / levels · JSON save &amp; load</text>
+<text x="794" y="565" font-size="14" font-weight="400" fill="#e8ecf4" text-anchor="start">Event-driven UI (no polling)</text>
+<text x="550" y="626" font-size="14" font-weight="400" fill="#8b98b3" text-anchor="middle">Web demo preview — rendered from the demo’s own simulation, not a Unity screenshot</text>
+</svg>

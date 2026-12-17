@@ -1,0 +1,1173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Questbound — RPG Systems Demo</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+         background: #10141f; color: #e8ecf4; }
+  header { padding: 14px 20px 4px; }
+  header h1 { margin: 0; font-size: 26px; }
+  header p { margin: 4px 0 10px; color: #a9b4c8; max-width: 1080px; }
+  main { display: flex; flex-wrap: wrap; gap: 14px; padding: 0 20px 20px; align-items: flex-start; }
+  #stage { position: relative; }
+  canvas { background: #4d8f43; border-radius: 10px; max-width: 100%; height: auto; display: block;
+           box-shadow: 0 8px 30px rgba(0,0,0,.45); cursor: pointer; }
+  #prompt { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%);
+            background: rgba(10,12,20,.82); padding: 6px 14px; border-radius: 999px;
+            font-size: 14px; white-space: nowrap; pointer-events: none; }
+  #dialogue { position: absolute; left: 16px; right: 16px; bottom: 14px;
+              background: rgba(12,14,24,.96); border: 1px solid #3a4566; border-radius: 10px;
+              padding: 14px 16px; display: none; }
+  #dialogue .speaker { font-weight: 700; color: #ffd97a; margin-bottom: 4px; }
+  #dialogue .text { margin-bottom: 10px; line-height: 1.45; }
+  #dialogue button { display: block; width: 100%; text-align: left; margin-top: 6px; }
+  aside { width: 330px; max-width: 100%; display: flex; flex-direction: column; gap: 12px; }
+  .panel { background: #171d2c; border: 1px solid #2a3350; border-radius: 10px; padding: 12px 14px; }
+  .panel h2 { margin: 0 0 8px; font-size: 15px; text-transform: uppercase; letter-spacing: .06em; color: #9fb0d0; }
+  .panel .row { display: flex; justify-content: space-between; padding: 2px 0; font-size: 14px; }
+  #hpbar { height: 12px; background: #3d1420; border-radius: 6px; overflow: hidden; margin: 6px 0; }
+  #hpfill { height: 100%; background: #d63a4a; transition: width .2s; }
+  #xpbar { height: 8px; background: #1d2a1a; border-radius: 4px; overflow: hidden; margin: 4px 0 2px; }
+  #xpfill { height: 100%; background: #7ac74f; transition: width .2s; }
+  button { background: #232d47; color: #e8ecf4; border: 1px solid #3a4566; border-radius: 8px;
+           padding: 8px 12px; font-size: 14px; cursor: pointer; }
+  button:hover { background: #2c3857; }
+  button:disabled { opacity: .45; cursor: default; }
+  .btnrow { display: flex; gap: 8px; }
+  .btnrow button { flex: 1; }
+  #inventory button { display: flex; justify-content: space-between; width: 100%; margin-top: 6px; }
+  #inventory .equipped { border-color: #c9a227; }
+  #quests .quest { margin-bottom: 8px; font-size: 14px; }
+  #quests .objective { color: #a9b4c8; margin-left: 18px; font-size: 13px; }
+  #quests .ready { color: #ffd97a; }
+  #quests .done { color: #7ac74f; }
+  #log { font-size: 13px; color: #c4cede; min-height: 96px; }
+  #log div { padding: 1px 0; }
+  .hint { color: #8b98b3; font-size: 13px; line-height: 1.5; }
+  kbd { background: #232d47; border: 1px solid #3a4566; border-bottom-width: 2px;
+        border-radius: 4px; padding: 0 5px; font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>⚔️ Questbound — RPG Systems</h1>
+  <p>A data-driven RPG systems demo: quests with prerequisites and objectives, stacking
+     inventory with equipment, branching dialogue, XP/levels and JSON save/load.
+     This web demo ports the same core rules as the Unity project in this repo.</p>
+</header>
+<main>
+  <div id="stage">
+    <canvas id="game" width="760" height="560"></canvas>
+    <div id="prompt"></div>
+    <div id="dialogue">
+      <div class="speaker"></div>
+      <div class="text"></div>
+      <div class="choices"></div>
+    </div>
+  </div>
+  <aside>
+    <section class="panel" id="statsPanel">
+      <h2>Character</h2>
+      <div class="row"><span id="levelLine">Level 1</span><span id="goldLine">Gold 10</span></div>
+      <div id="hpbar"><div id="hpfill"></div></div>
+      <div class="row"><span id="hpLine">HP 60/60</span><span id="atkLine">Attack 7 · Defense 1</span></div>
+      <div id="xpbar"><div id="xpfill"></div></div>
+      <div class="row"><span id="xpLine">XP 0/50</span></div>
+    </section>
+    <section class="panel" id="quests"><h2>Quests</h2><div id="questList"></div></section>
+    <section class="panel" id="inventory"><h2>Bag — click to use / equip</h2><div id="itemList"></div></section>
+    <section class="panel">
+      <h2>Save</h2>
+      <div class="btnrow">
+        <button id="saveBtn">Save</button>
+        <button id="loadBtn">Load</button>
+        <button id="newBtn">New Game</button>
+      </div>
+      <p class="hint">Save stores the full game state as JSON in your browser
+         (localStorage) — the same schema the Unity version writes.</p>
+    </section>
+    <section class="panel"><h2>Log</h2><div id="log"></div></section>
+    <p class="hint"><kbd>WASD</kbd>/<kbd>←↑↓→</kbd> move · <kbd>E</kbd> talk / collect / interact ·
+       <kbd>Space</kbd> attack · <kbd>Q</kbd> potion · <kbd>1</kbd>–<kbd>9</kbd> dialogue choice ·
+       or click to walk, talk and fight.</p>
+  </aside>
+</main>
+
+<script id="questbound-core">
+"use strict";
+/* ============================================================================
+   Questbound core rules — a faithful JavaScript port of Assets/Scripts/Core.
+   Pure logic, no DOM: the same code is exercised headlessly in tests and
+   used to render the README preview. Content (items, quests, dialogue) is
+   data; systems interpret it.
+   ========================================================================== */
+
+const Items = {
+  wooden_sword:  { id: "wooden_sword",  name: "Wooden Sword",  kind: "weapon",     maxStack: 1,  attackBonus: 2 },
+  iron_sword:    { id: "iron_sword",    name: "Iron Sword",    kind: "weapon",     maxStack: 1,  attackBonus: 6 },
+  oak_shield:    { id: "oak_shield",    name: "Oak Shield",    kind: "armor",      maxStack: 1,  defenseBonus: 3 },
+  health_potion: { id: "health_potion", name: "Health Potion", kind: "consumable", maxStack: 10, healAmount: 35 },
+  elixir:        { id: "elixir",        name: "Elixir",        kind: "consumable", maxStack: 5,  healAmount: 100 },
+  sunpetal:      { id: "sunpetal",      name: "Sunpetal",      kind: "quest",      maxStack: 20 },
+  wolf_pelt:     { id: "wolf_pelt",     name: "Wolf Pelt",     kind: "quest",      maxStack: 20 },
+  moonshard:     { id: "moonshard",     name: "Moonshard",     kind: "quest",      maxStack: 20 },
+};
+for (const item of Object.values(Items)) {
+  item.attackBonus = item.attackBonus || 0;
+  item.defenseBonus = item.defenseBonus || 0;
+  item.healAmount = item.healAmount || 0;
+  item.slot = item.kind === "weapon" ? "weapon" : item.kind === "armor" ? "armor" : null;
+}
+
+const Quests = {
+  petal_errand: {
+    id: "petal_errand", title: "Sunpetals for Mira", giver: "mira", prerequisite: null,
+    objectives: [{ kind: "collect", target: "sunpetal", required: 3, description: "Collect sunpetals" }],
+    rewardXp: 40, rewardGold: 25, rewardItems: [{ item: "health_potion", count: 2 }],
+  },
+  wolf_problem: {
+    id: "wolf_problem", title: "The Wolf Problem", giver: "mira", prerequisite: "petal_errand",
+    objectives: [{ kind: "defeat", target: "wolf", required: 3, description: "Defeat wolves" }],
+    rewardXp: 80, rewardGold: 60, rewardItems: [{ item: "iron_sword", count: 1 }],
+  },
+  shrine_offering: {
+    id: "shrine_offering", title: "Offering at the Shrine", giver: "mira", prerequisite: "wolf_problem",
+    objectives: [
+      { kind: "collect", target: "moonshard", required: 2, description: "Collect moonshards" },
+      { kind: "interact", target: "shrine", required: 1, description: "Make the offering at the shrine" },
+    ],
+    rewardXp: 120, rewardGold: 100,
+    rewardItems: [{ item: "oak_shield", count: 1 }, { item: "elixir", count: 1 }],
+  },
+};
+
+// Dialogue conditions / effects, mirroring Definitions.cs.
+const questIs = (quest, state) => ({ kind: "questState", quest, state });
+const both = (a, b) => Object.assign({}, a, { and: b });
+const flagSet = (flag) => ({ kind: "flagSet", flag });
+const flagNotSet = (flag) => ({ kind: "flagNotSet", flag });
+const choice = (text, next, condition, effects) =>
+  ({ text, next: next || null, condition: condition || { kind: "always" }, effects: effects || [] });
+const fx = (kind, target, count) => ({ kind, target, count: count || 1 });
+
+const Dialogues = {
+  mira: {
+    greeting: { speaker: "Mira", text: "Oh, good — a traveller with a sword. The village could use a hand, if you're willing.", choices: [
+      choice("I brought your sunpetals.", "petal_turnin", questIs("petal_errand", "ReadyToTurnIn"), [fx("completeQuest", "petal_errand")]),
+      choice("The wolves are dealt with.", "wolf_turnin", questIs("wolf_problem", "ReadyToTurnIn"), [fx("completeQuest", "wolf_problem")]),
+      choice("The offering is made.", "shrine_turnin", questIs("shrine_offering", "ReadyToTurnIn"), [fx("completeQuest", "shrine_offering")]),
+      choice("What do you need?", "petal_offer", questIs("petal_errand", "NotStarted")),
+      choice("About the sunpetals…", "petal_progress", questIs("petal_errand", "Active")),
+      choice("Anything else I can do?", "wolf_offer", both(questIs("wolf_problem", "NotStarted"), questIs("petal_errand", "Completed"))),
+      choice("About the wolves…", "wolf_progress", questIs("wolf_problem", "Active")),
+      choice("Is there more work?", "shrine_offer", both(questIs("shrine_offering", "NotStarted"), questIs("wolf_problem", "Completed"))),
+      choice("About the shrine…", "shrine_progress", questIs("shrine_offering", "Active")),
+      choice("Thank you — the village feels safer already.", "all_done", questIs("shrine_offering", "Completed")),
+      choice("Tell me about this village.", "lore"),
+      choice("Goodbye.", null),
+    ]},
+    petal_offer: { speaker: "Mira", text: "My poultice stock is empty. Sunpetals grow in the meadow east of here — bring me 3 and I'll make it worth your while.", choices: [
+      choice("I'll gather them.", null, null, [fx("startQuest", "petal_errand")]),
+      choice("Maybe later.", null),
+    ]},
+    petal_progress: { speaker: "Mira", text: "Sunpetals, remember? Golden flowers, east meadow. Three of them.", choices: [
+      choice("Right, on my way.", null),
+    ]},
+    petal_turnin: { speaker: "Mira", text: "Perfect, still warm from the sun. Take these potions — and my thanks.", choices: [
+      choice("Happy to help.", null),
+    ]},
+    wolf_offer: { speaker: "Mira", text: "Wolves have taken the north road. Defeat 3 of them and I'll give you my brother's iron sword.", choices: [
+      choice("Consider it done.", null, null, [fx("startQuest", "wolf_problem")]),
+      choice("Wolves? No thank you.", null),
+    ]},
+    wolf_progress: { speaker: "Mira", text: "The north road, past the pines. Mind their teeth — potions help.", choices: [
+      choice("On my way.", null),
+    ]},
+    wolf_turnin: { speaker: "Mira", text: "The road is ours again! Here — the iron sword, as promised. Equip it from your bag.", choices: [
+      choice("It will serve me well.", null),
+    ]},
+    shrine_offer: { speaker: "Mira", text: "One last thing. The old shrine south-east of here wants an offering: 2 moonshards, placed by hand. The shards glow near the stones.", choices: [
+      choice("I'll make the offering.", null, null, [fx("startQuest", "shrine_offering")]),
+      choice("That sounds… ritualistic.", "shrine_doubt"),
+    ]},
+    shrine_doubt: { speaker: "Mira", text: "It is. Old customs keep old villages standing. Will you do it?", choices: [
+      choice("Fine, I'll do it.", null, null, [fx("startQuest", "shrine_offering")]),
+      choice("Not today.", null),
+    ]},
+    shrine_progress: { speaker: "Mira", text: "Two moonshards, then touch the shrine stone itself to make the offering.", choices: [
+      choice("Understood.", null),
+    ]},
+    shrine_turnin: { speaker: "Mira", text: "The shrine glows again. Take this shield and elixir — you've earned both.", choices: [
+      choice("Thank you, Mira.", null),
+    ]},
+    lore: { speaker: "Mira", text: "Questbound village, three generations old. Bram keeps the stores, I keep everyone patched up, and the shrine keeps… whatever it keeps.", choices: [
+      choice("And the wolves?", "lore_wolves"),
+      choice("I should get going.", null),
+    ]},
+    lore_wolves: { speaker: "Mira", text: "New this winter. Hungry, bold, and far too close to the road.", choices: [
+      choice("I'll keep an eye out.", null),
+    ]},
+    all_done: { speaker: "Mira", text: "Rest here as long as you like. You've earned it.", choices: [
+      choice("Goodbye, Mira.", null),
+    ]},
+  },
+  bram: {
+    greeting: { speaker: "Bram", text: "Bram, keeper of stores. Mind the crates — everything's counted twice.", choices: [
+      choice("Could you spare any supplies?", "supplies", flagNotSet("bram_supplies"),
+        [fx("giveItem", "health_potion", 2), fx("setFlag", "bram_supplies")]),
+      choice("Thanks again for the potions.", "supplies_done", flagSet("bram_supplies")),
+      choice("What do you sell?", "shop"),
+      choice("Goodbye.", null),
+    ]},
+    supplies: { speaker: "Bram", text: "For Mira's helper? Take two potions, on the house. Don't tell the ledger.", choices: [
+      choice("You're a good man, Bram.", null),
+    ]},
+    supplies_done: { speaker: "Bram", text: "Use them well. The ledger and I have made our peace.", choices: [
+      choice("Goodbye.", null),
+    ]},
+    shop: { speaker: "Bram", text: "Grain, rope, lamp oil — nothing a sword-swinger needs. Mira pays in better currency anyway.", choices: [
+      choice("Fair enough.", null),
+    ]},
+  },
+};
+
+class Emitter {
+  constructor() { this._listeners = {}; }
+  on(event, fn) { (this._listeners[event] = this._listeners[event] || []).push(fn); }
+  emit(event, ...args) { for (const fn of this._listeners[event] || []) fn(...args); }
+}
+
+class CharacterStats {
+  constructor(xp = 0, hp = null) {
+    this.xp = Math.max(0, xp);
+    this.hp = hp === null ? this.maxHp : this._clampHp(hp);
+  }
+  static xpForLevel(level) { return level <= 1 ? 0 : 50 * (level - 1) * level / 2; }
+  get level() { let l = 1; while (this.xp >= CharacterStats.xpForLevel(l + 1)) l++; return l; }
+  get maxHp() { return 60 + (this.level - 1) * 12; }
+  get xpIntoLevel() { return this.xp - CharacterStats.xpForLevel(this.level); }
+  get xpForNextLevel() {
+    return CharacterStats.xpForLevel(this.level + 1) - CharacterStats.xpForLevel(this.level);
+  }
+  get isDead() { return this.hp <= 0; }
+  attack(equipBonus) { return 5 + (this.level - 1) * 2 + equipBonus; }
+  defense(equipBonus) { return 1 + (this.level - 1) + equipBonus; }
+  gainXp(amount) {
+    if (amount <= 0) return 0;
+    const before = this.level;
+    this.xp += amount;
+    const gained = this.level - before;
+    if (gained > 0) this.hp = this.maxHp; // level up fully heals
+    return gained;
+  }
+  takeDamage(rawAttack, equipDefenseBonus) {
+    const dealt = Math.max(1, rawAttack - this.defense(equipDefenseBonus));
+    this.hp = Math.max(0, this.hp - dealt);
+    return dealt;
+  }
+  heal(amount) {
+    const before = this.hp;
+    this.hp = this._clampHp(this.hp + Math.max(0, amount));
+    return this.hp - before;
+  }
+  restore(xp, hp) { this.xp = Math.max(0, xp); this.hp = this._clampHp(hp); }
+  _clampHp(hp) { return Math.max(0, Math.min(this.maxHp, hp)); }
+}
+
+class Inventory extends Emitter {
+  constructor(capacity = 12) {
+    super();
+    this.capacity = capacity;
+    this.stacks = [];           // [{item, count}]
+    this.equipped = {};         // slot -> itemId
+  }
+  equippedIn(slot) { return this.equipped[slot] || null; }
+  countOf(itemId) {
+    return this.stacks.filter(s => s.item === itemId).reduce((sum, s) => sum + s.count, 0);
+  }
+  get equipmentAttackBonus() { return this._bonus("attackBonus"); }
+  get equipmentDefenseBonus() { return this._bonus("defenseBonus"); }
+  _bonus(key) {
+    return Object.values(this.equipped).reduce((sum, id) => sum + Items[id][key], 0);
+  }
+  roomFor(itemId) {
+    const def = Items[itemId];
+    let room = (this.capacity - this.stacks.length) * def.maxStack;
+    for (const stack of this.stacks)
+      if (stack.item === itemId) room += def.maxStack - stack.count;
+    return Math.max(0, room);
+  }
+  add(itemId, count) {
+    if (count <= 0) return 0;
+    const def = Items[itemId];
+    let remaining = count;
+    for (const stack of this.stacks) {
+      if (remaining === 0) break;
+      if (stack.item !== itemId) continue;
+      const moved = Math.min(def.maxStack - stack.count, remaining);
+      stack.count += moved;
+      remaining -= moved;
+    }
+    while (remaining > 0 && this.stacks.length < this.capacity) {
+      const moved = Math.min(def.maxStack, remaining);
+      this.stacks.push({ item: itemId, count: moved });
+      remaining -= moved;
+    }
+    const added = count - remaining;
+    if (added > 0) this.emit("changed");
+    return added;
+  }
+  remove(itemId, count) {
+    if (count <= 0 || this.countOf(itemId) < count) return false;
+    let remaining = count;
+    for (let i = this.stacks.length - 1; i >= 0 && remaining > 0; i--) {
+      if (this.stacks[i].item !== itemId) continue;
+      const taken = Math.min(this.stacks[i].count, remaining);
+      this.stacks[i].count -= taken;
+      remaining -= taken;
+      if (this.stacks[i].count === 0) this.stacks.splice(i, 1);
+    }
+    this.emit("changed");
+    return true;
+  }
+  equip(itemId) {
+    const def = Items[itemId];
+    if (!def.slot || this.countOf(itemId) < 1) return false;
+    const current = this.equippedIn(def.slot);
+    if (current === itemId) return false;
+    this.remove(itemId, 1); // frees its slot for the swapped-out item
+    if (current && this.add(current, 1) < 1) { this.add(itemId, 1); return false; }
+    this.equipped[def.slot] = itemId;
+    this.emit("changed");
+    return true;
+  }
+  unequip(slot) {
+    const current = this.equippedIn(slot);
+    if (!current || this.roomFor(current) < 1) return false;
+    delete this.equipped[slot];
+    this.add(current, 1);
+    this.emit("changed");
+    return true;
+  }
+  restore(stacks, equipped) {
+    this.stacks = stacks.map(s => ({ item: s.item, count: s.count }));
+    this.equipped = Object.assign({}, equipped);
+    this.emit("changed");
+  }
+}
+
+class QuestSystem extends Emitter {
+  constructor() {
+    super();
+    this.progress = {};
+    for (const def of Object.values(Quests))
+      this.progress[def.id] = {
+        questId: def.id, state: "NotStarted",
+        counts: def.objectives.map(() => 0),
+      };
+  }
+  get(questId) { return this.progress[questId]; }
+  stateOf(questId) { return this.progress[questId].state; }
+  canAccept(questId) {
+    const def = Quests[questId];
+    if (this.stateOf(questId) !== "NotStarted") return false;
+    return !def.prerequisite || this.stateOf(def.prerequisite) === "Completed";
+  }
+  accept(questId, inventoryCountOf) {
+    if (!this.canAccept(questId)) return false;
+    const def = Quests[questId];
+    const progress = this.progress[questId];
+    progress.state = "Active";
+    def.objectives.forEach((objective, i) => {
+      if (objective.kind === "collect")
+        progress.counts[i] = Math.min(objective.required, inventoryCountOf(objective.target));
+    });
+    this.emit("stateChanged", questId, progress.state);
+    this._refreshReadiness(questId);
+    return true;
+  }
+  reportEvent(kind, target, amount = 1) {
+    for (const def of Object.values(Quests)) {
+      const progress = this.progress[def.id];
+      if (progress.state !== "Active") continue;
+      def.objectives.forEach((objective, i) => {
+        if (objective.kind !== kind || objective.target !== target) return;
+        const before = progress.counts[i];
+        progress.counts[i] = Math.min(objective.required, before + amount);
+        if (progress.counts[i] !== before)
+          this.emit("objectiveProgressed", def.id, i, progress.counts[i], objective.required);
+      });
+      this._refreshReadiness(def.id);
+    }
+  }
+  syncCollectObjective(itemId, inventoryCount) {
+    for (const def of Object.values(Quests)) {
+      const progress = this.progress[def.id];
+      if (progress.state !== "Active" && progress.state !== "ReadyToTurnIn") continue;
+      def.objectives.forEach((objective, i) => {
+        if (objective.kind !== "collect" || objective.target !== itemId) return;
+        const synced = Math.min(objective.required, inventoryCount);
+        if (synced !== progress.counts[i]) {
+          progress.counts[i] = synced;
+          this.emit("objectiveProgressed", def.id, i, synced, objective.required);
+        }
+      });
+      this._refreshReadiness(def.id, true);
+    }
+  }
+  isReadyToTurnIn(questId) { return this.stateOf(questId) === "ReadyToTurnIn"; }
+  complete(questId) {
+    if (!this.isReadyToTurnIn(questId)) return false;
+    this.progress[questId].state = "Completed";
+    this.emit("stateChanged", questId, "Completed");
+    return true;
+  }
+  _refreshReadiness(questId, allowDemotion = false) {
+    const progress = this.progress[questId];
+    if (progress.state !== "Active" && progress.state !== "ReadyToTurnIn") return;
+    const def = Quests[questId];
+    const allDone = def.objectives.every((o, i) => progress.counts[i] >= o.required);
+    const next = allDone ? "ReadyToTurnIn" : "Active";
+    if (next === progress.state) return;
+    if (next === "Active" && !allowDemotion) return;
+    progress.state = next;
+    this.emit("stateChanged", questId, next);
+  }
+  restore(questId, state, counts) {
+    const progress = this.progress[questId];
+    progress.state = state;
+    counts.forEach((count, i) => { if (i < progress.counts.length) progress.counts[i] = count; });
+    this.emit("stateChanged", questId, state);
+  }
+}
+
+class DialogueSystem extends Emitter {
+  constructor(game) {
+    super();
+    this.game = game;
+    this.npcId = null;
+    this.currentNode = null;
+    this._tree = null;
+  }
+  get isActive() { return this.currentNode !== null; }
+  start(npcId) {
+    this._tree = Dialogues[npcId];
+    this.npcId = npcId;
+    this.currentNode = this._tree.greeting;
+    this.emit("nodeChanged", this.currentNode);
+    return this.currentNode;
+  }
+  get availableChoices() {
+    if (!this.currentNode) return [];
+    return this.currentNode.choices.filter(c => this.conditionHolds(c.condition));
+  }
+  conditionHolds(condition) {
+    let holds;
+    switch (condition.kind) {
+      case "always": holds = true; break;
+      case "questState":
+        holds = this.game.quests.stateOf(condition.quest) === condition.state; break;
+      case "flagSet": holds = this.game.hasFlag(condition.flag); break;
+      case "flagNotSet": holds = !this.game.hasFlag(condition.flag); break;
+      case "hasItem":
+        holds = this.game.inventory.countOf(condition.item) >= condition.count; break;
+      default: holds = false;
+    }
+    return holds && (!condition.and || this.conditionHolds(condition.and));
+  }
+  choose(index) {
+    const choices = this.availableChoices;
+    if (index < 0 || index >= choices.length) throw new RangeError("choice index " + index);
+    const picked = choices[index];
+    for (const effect of picked.effects) this._applyEffect(effect);
+    if (!picked.next) {
+      this.currentNode = null;
+      this.npcId = null;
+      this.emit("ended");
+      return null;
+    }
+    this.currentNode = this._tree[picked.next];
+    this.emit("nodeChanged", this.currentNode);
+    return this.currentNode;
+  }
+  close() {
+    if (!this.isActive) return;
+    this.currentNode = null;
+    this.npcId = null;
+    this.emit("ended");
+  }
+  _applyEffect(effect) {
+    switch (effect.kind) {
+      case "startQuest": this.game.acceptQuest(effect.target); break;
+      case "completeQuest": this.game.turnInQuest(effect.target); break;
+      case "giveItem": this.game.giveItem(effect.target, effect.count); break;
+      case "takeItem": this.game.inventory.remove(effect.target, effect.count); break;
+      case "gainGold": this.game.gainGold(effect.count); break;
+      case "setFlag": this.game.setFlag(effect.target); break;
+    }
+  }
+}
+
+class RpgGame extends Emitter {
+  constructor() {
+    super();
+    this.stats = new CharacterStats();
+    this.inventory = new Inventory();
+    this.quests = new QuestSystem();
+    this.dialogue = new DialogueSystem(this);
+    this.gold = 10;
+    this.flags = new Set();
+    this.collectedNodes = new Set();
+    this.playerX = 0;
+    this.playerY = -6;
+    this.inventory.add("wooden_sword", 1);
+    this.inventory.equip("wooden_sword");
+    this.inventory.add("health_potion", 2);
+    // Keep collect objectives honest if quest items leave the bag.
+    this.inventory.on("changed", () => {
+      for (const def of Object.values(Items))
+        if (def.kind === "quest")
+          this.quests.syncCollectObjective(def.id, this.inventory.countOf(def.id));
+    });
+  }
+  get attackPower() { return this.stats.attack(this.inventory.equipmentAttackBonus); }
+  get defensePower() { return this.stats.defense(this.inventory.equipmentDefenseBonus); }
+  hasFlag(flag) { return this.flags.has(flag); }
+  setFlag(flag) { this.flags.add(flag); }
+  isNodeCollected(nodeId) { return this.collectedNodes.has(nodeId); }
+  log(message) { this.emit("log", message); }
+
+  acceptQuest(questId) {
+    if (!this.quests.accept(questId, id => this.inventory.countOf(id))) return false;
+    this.log("Quest accepted: " + Quests[questId].title);
+    return true;
+  }
+
+  turnInQuest(questId) {
+    if (!this.quests.isReadyToTurnIn(questId)) return false;
+    const def = Quests[questId];
+    // Simulate first: consuming quest items frees slots before rewards land.
+    const simulation = new Inventory(this.inventory.capacity);
+    simulation.restore(this.inventory.stacks, this.inventory.equipped);
+    for (const objective of def.objectives)
+      if (objective.kind === "collect") simulation.remove(objective.target, objective.required);
+    for (const reward of def.rewardItems)
+      if (simulation.add(reward.item, reward.count) < reward.count) {
+        this.log("Your bag is full — make room for the reward first.");
+        return false;
+      }
+    // Complete first: removing quest items would otherwise demote the quest.
+    this.quests.complete(questId);
+    for (const objective of def.objectives)
+      if (objective.kind === "collect") this.inventory.remove(objective.target, objective.required);
+    this.gainGold(def.rewardGold);
+    for (const reward of def.rewardItems) {
+      this.inventory.add(reward.item, reward.count);
+      this.log("Received " + Items[reward.item].name + " x" + reward.count);
+    }
+    this.log("Quest complete: " + def.title + " (+" + def.rewardXp + " XP, +" + def.rewardGold + " gold)");
+    this.gainXp(def.rewardXp);
+    return true;
+  }
+
+  collectFromNode(nodeId, itemId, count = 1) {
+    if (this.collectedNodes.has(nodeId)) return false;
+    if (this.inventory.add(itemId, count) < count) { this.log("Your bag is full."); return false; }
+    this.collectedNodes.add(nodeId);
+    this.log("Collected " + Items[itemId].name + (count > 1 ? " x" + count : ""));
+    // No reportEvent here: the inventory-change sync already updated collect
+    // objectives from the real bag count (single source of truth).
+    return true;
+  }
+
+  giveItem(itemId, count) {
+    const added = this.inventory.add(itemId, count);
+    if (added > 0) this.log("Received " + Items[itemId].name + " x" + added);
+    // Collect objectives update via the inventory-change sync.
+    return added;
+  }
+
+  defeatEnemy(enemyKind) {
+    if (enemyKind === "wolf") {
+      this.gainGold(6);
+      if (this.inventory.add("wolf_pelt", 1) > 0) this.log("Looted Wolf Pelt");
+      this.log("Wolf defeated (+12 XP, +6 gold)");
+      this.gainXp(12);
+    }
+    this.quests.reportEvent("defeat", enemyKind, 1);
+  }
+
+  interactWith(targetId) {
+    this.quests.reportEvent("interact", targetId, 1);
+    if (targetId === "shrine") this.log("The shrine stone hums softly.");
+  }
+
+  useItem(itemId) {
+    const def = Items[itemId];
+    if (def.kind !== "consumable" || this.inventory.countOf(itemId) < 1) return false;
+    if (this.stats.hp >= this.stats.maxHp) { this.log("Already at full health."); return false; }
+    this.inventory.remove(itemId, 1);
+    const healed = this.stats.heal(def.healAmount);
+    this.log("Used " + def.name + " (+" + healed + " HP)");
+    this.emit("statsChanged");
+    return true;
+  }
+
+  equipItem(itemId) {
+    if (!this.inventory.equip(itemId)) return false;
+    this.log("Equipped " + Items[itemId].name);
+    this.emit("statsChanged");
+    return true;
+  }
+
+  unequipSlot(slot) {
+    if (!this.inventory.unequip(slot)) return false;
+    this.emit("statsChanged");
+    return true;
+  }
+
+  takeHit(rawAttack) {
+    const dealt = this.stats.takeDamage(rawAttack, this.inventory.equipmentDefenseBonus);
+    this.emit("statsChanged");
+    if (this.stats.isDead) this.log("You have fallen…");
+    return dealt;
+  }
+
+  gainGold(amount) {
+    this.gold = Math.max(0, this.gold + amount);
+    this.emit("statsChanged");
+  }
+
+  spendGold(amount) {
+    if (amount < 0 || this.gold < amount) return false;
+    this.gold -= amount;
+    this.emit("statsChanged");
+    return true;
+  }
+
+  gainXp(amount) {
+    const gained = this.stats.gainXp(amount);
+    this.emit("statsChanged");
+    if (gained > 0) {
+      this.log("Level up! You are now level " + this.stats.level + ".");
+      this.emit("levelUp", this.stats.level);
+    }
+  }
+
+  /* Same JSON schema and field order as the C# SaveToJson, so a save written
+     by one implementation loads in the other. Round-trip is byte-stable. */
+  saveToJson() {
+    const questIds = Object.keys(Quests).sort();
+    return JSON.stringify({
+      version: 1,
+      gold: this.gold,
+      xp: this.stats.xp,
+      hp: this.stats.hp,
+      playerX: Math.round(this.playerX * 1000) / 1000,
+      playerY: Math.round(this.playerY * 1000) / 1000,
+      inventory: this.inventory.stacks.map(s => ({ item: s.item, count: s.count })),
+      equipped: {
+        weapon: this.inventory.equippedIn("weapon"),
+        armor: this.inventory.equippedIn("armor"),
+      },
+      quests: questIds.map(id => ({
+        id,
+        state: this.quests.stateOf(id),
+        progress: this.quests.get(id).counts.slice(),
+      })),
+      flags: [...this.flags].sort(),
+      collectedNodes: [...this.collectedNodes].sort(),
+    });
+  }
+
+  loadFromJson(json) {
+    const root = JSON.parse(json); // throws SyntaxError on malformed JSON
+    if (!root || typeof root !== "object") throw new Error("Save data is not a JSON object");
+    if ((root.version || 0) > 1)
+      throw new Error("Save version " + root.version + " is newer than supported 1");
+    this.gold = Math.max(0, root.gold || 0);
+    this.stats.restore(root.xp || 0, root.hp === undefined ? 60 : root.hp);
+    this.playerX = root.playerX || 0;
+    this.playerY = root.playerY || 0;
+
+    const stacks = [];
+    for (const entry of root.inventory || []) {
+      if (entry && Items[entry.item] && entry.count > 0)
+        stacks.push({ item: entry.item, count: Math.min(entry.count, Items[entry.item].maxStack) });
+    }
+    const equipped = {};
+    for (const slot of ["weapon", "armor"]) {
+      const itemId = root.equipped && root.equipped[slot];
+      if (itemId && Items[itemId] && Items[itemId].slot === slot) equipped[slot] = itemId;
+    }
+    this.inventory.restore(stacks, equipped);
+
+    for (const entry of root.quests || []) {
+      if (!entry || !Quests[entry.id]) continue;
+      const validStates = ["NotStarted", "Active", "ReadyToTurnIn", "Completed"];
+      this.quests.restore(entry.id,
+        validStates.includes(entry.state) ? entry.state : "NotStarted",
+        Array.isArray(entry.progress) ? entry.progress : []);
+    }
+    this.flags = new Set((root.flags || []).filter(f => typeof f === "string"));
+    this.collectedNodes = new Set((root.collectedNodes || []).filter(n => typeof n === "string"));
+    this.emit("statsChanged");
+    this.log("Game loaded.");
+  }
+}
+
+if (typeof module !== "undefined" && module.exports)
+  module.exports = { Items, Quests, Dialogues, CharacterStats, Inventory, QuestSystem, DialogueSystem, RpgGame };
+</script>
+
+<script>
+"use strict";
+/* Presentation layer: canvas world + event-driven panels.
+   Panels re-render only when the core emits an event — no polling. */
+const SAVE_KEY = "questbound-save-v1";
+const WORLD = {
+  playerStart: { x: 0, z: -6 },
+  mira: { x: -5, z: 2 },
+  bram: { x: 6, z: 3 },
+  shrine: { x: 9, z: -8 },
+  petals: [[7,-2],[9,0],[11,-3],[8,2],[12,1]],
+  moonshards: [[7.5,-9.5],[10.5,-6.5],[11,-10]],
+  wolfSpawns: [[-3,10],[1,12],[4,9],[-6,13]],
+  houses: [[-8,5],[9,6],[-11,-4]],
+  trees: [[-12,8],[-9,11],[6,12],[12,8],[-13,-9],[13,-12],[-4,-12],[3,-13]],
+  halfExtent: 15,
+};
+const WOLF_MAX_HP = 26, WOLF_ATTACK = 7;
+
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+let game, player, wolves, keys = {}, moveTarget = null, pendingAction = null, attackCooldown = 0;
+const logLines = [];
+
+function newGame() {
+  game = new RpgGame();
+  player = { x: WORLD.playerStart.x, z: WORLD.playerStart.z };
+  wolves = WORLD.wolfSpawns.map(([x, z]) => ({
+    x, z, spawnX: x, spawnZ: z, hp: WOLF_MAX_HP,
+    biteCooldown: 0, respawnTimer: 0, wanderTimer: 0, wanderX: x, wanderZ: z, flash: 0,
+  }));
+  moveTarget = null; pendingAction = null;
+  bindPanels();
+  appendLog("Welcome to Questbound village. Talk to Mira (west) to get started.");
+}
+
+function bindPanels() {
+  logLines.length = 0;
+  document.getElementById("log").innerHTML = "";
+  game.on("statsChanged", renderStats);
+  game.inventory.on("changed", () => { renderInventory(); renderStats(); });
+  game.quests.on("stateChanged", renderQuests);
+  game.quests.on("objectiveProgressed", renderQuests);
+  game.dialogue.on("nodeChanged", renderDialogue);
+  game.dialogue.on("ended", () => { document.getElementById("dialogue").style.display = "none"; });
+  game.on("log", appendLog);
+  renderStats(); renderQuests(); renderInventory();
+  document.getElementById("dialogue").style.display = "none";
+}
+
+function renderStats() {
+  const s = game.stats;
+  document.getElementById("levelLine").textContent = "Level " + s.level;
+  document.getElementById("goldLine").textContent = "Gold " + game.gold;
+  document.getElementById("hpLine").textContent = "HP " + s.hp + "/" + s.maxHp;
+  document.getElementById("atkLine").textContent =
+    "Attack " + game.attackPower + " · Defense " + game.defensePower;
+  document.getElementById("xpLine").textContent = "XP " + s.xpIntoLevel + "/" + s.xpForNextLevel;
+  document.getElementById("hpfill").style.width = (100 * s.hp / s.maxHp) + "%";
+  document.getElementById("xpfill").style.width = (100 * s.xpIntoLevel / s.xpForNextLevel) + "%";
+}
+
+function renderQuests() {
+  const list = document.getElementById("questList");
+  list.innerHTML = "";
+  let any = false;
+  for (const def of Object.values(Quests)) {
+    const progress = game.quests.get(def.id);
+    if (progress.state === "NotStarted") continue;
+    any = true;
+    const marker = progress.state === "Completed" ? "✓" :
+                   progress.state === "ReadyToTurnIn" ? "!" : "•";
+    const div = document.createElement("div");
+    div.className = "quest" + (progress.state === "ReadyToTurnIn" ? " ready" :
+                               progress.state === "Completed" ? " done" : "");
+    div.textContent = marker + " " + def.title;
+    list.appendChild(div);
+    if (progress.state === "Active" || progress.state === "ReadyToTurnIn") {
+      def.objectives.forEach((objective, i) => {
+        const line = document.createElement("div");
+        line.className = "objective";
+        line.textContent = objective.description + ": " + progress.counts[i] + "/" + objective.required;
+        list.appendChild(line);
+      });
+      if (progress.state === "ReadyToTurnIn") {
+        const line = document.createElement("div");
+        line.className = "objective";
+        line.textContent = "Return to Mira.";
+        list.appendChild(line);
+      }
+    }
+  }
+  if (!any) list.innerHTML = "<div class='quest'>Talk to Mira to get started.</div>";
+}
+
+function renderInventory() {
+  const list = document.getElementById("itemList");
+  list.innerHTML = "";
+  for (const slot of ["weapon", "armor"]) {
+    const equippedId = game.inventory.equippedIn(slot);
+    if (!equippedId) continue;
+    const button = document.createElement("button");
+    button.className = "equipped";
+    button.innerHTML = "<span>★ " + Items[equippedId].name + "</span><span>unequip</span>";
+    button.onclick = () => game.unequipSlot(slot);
+    list.appendChild(button);
+  }
+  for (const stack of game.inventory.stacks) {
+    const def = Items[stack.item];
+    const verb = def.kind === "consumable" ? "use" : def.slot ? "equip" : "";
+    const button = document.createElement("button");
+    button.innerHTML = "<span>" + def.name + " x" + stack.count + "</span><span>" + verb + "</span>";
+    button.disabled = !verb;
+    button.onclick = () => {
+      if (def.kind === "consumable") game.useItem(stack.item);
+      else if (def.slot) game.equipItem(stack.item);
+    };
+    list.appendChild(button);
+  }
+  if (!list.children.length) list.innerHTML = "<div class='hint'>(empty)</div>";
+}
+
+function renderDialogue(node) {
+  const panel = document.getElementById("dialogue");
+  panel.style.display = "block";
+  panel.querySelector(".speaker").textContent = node.speaker;
+  panel.querySelector(".text").textContent = node.text;
+  const choices = panel.querySelector(".choices");
+  choices.innerHTML = "";
+  game.dialogue.availableChoices.forEach((c, i) => {
+    const button = document.createElement("button");
+    button.textContent = (i + 1) + ". " + c.text;
+    button.onclick = () => game.dialogue.choose(i);
+    choices.appendChild(button);
+  });
+}
+
+function appendLog(message) {
+  logLines.push(message);
+  while (logLines.length > 7) logLines.shift();
+  document.getElementById("log").innerHTML =
+    logLines.map(line => "<div>" + line.replace(/</g, "&lt;") + "</div>").join("");
+}
+
+// ---- world helpers -----------------------------------------------------------
+const sx = x => (x + WORLD.halfExtent + 1) / (2 * WORLD.halfExtent + 2) * canvas.width;
+const sy = z => canvas.height - (z + WORLD.halfExtent + 1) / (2 * WORLD.halfExtent + 2) * canvas.height;
+const scale = canvas.width / (2 * WORLD.halfExtent + 2);
+const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+
+function pickups() {
+  const list = [];
+  WORLD.petals.forEach(([x, z], i) => list.push({ nodeId: "petal_" + i, item: "sunpetal", x, z }));
+  WORLD.moonshards.forEach(([x, z], i) => list.push({ nodeId: "moonshard_" + i, item: "moonshard", x, z }));
+  return list.filter(p => !game.isNodeCollected(p.nodeId));
+}
+
+function nearestInteractable() {
+  let best = null, bestDistance = 2.4;
+  const consider = (x, z, prompt, action) => {
+    const d = Math.hypot(player.x - x, player.z - z);
+    if (d < bestDistance) { bestDistance = d; best = { prompt, action }; }
+  };
+  consider(WORLD.mira.x, WORLD.mira.z, "E: Talk to Mira", () => game.dialogue.start("mira"));
+  consider(WORLD.bram.x, WORLD.bram.z, "E: Talk to Bram", () => game.dialogue.start("bram"));
+  consider(WORLD.shrine.x, WORLD.shrine.z, "E: Touch the shrine", () => game.interactWith("shrine"));
+  for (const pickup of pickups())
+    consider(pickup.x, pickup.z, "E: Collect " + Items[pickup.item].name,
+      () => game.collectFromNode(pickup.nodeId, pickup.item));
+  return best;
+}
+
+function attackNearestWolf() {
+  let nearest = null, best = 2.6;
+  for (const wolf of wolves) {
+    if (wolf.hp <= 0) continue;
+    const d = dist(player, wolf);
+    if (d < best) { best = d; nearest = wolf; }
+  }
+  if (!nearest) return;
+  attackCooldown = 0.45;
+  nearest.hp -= game.attackPower;
+  nearest.flash = 0.15;
+  if (nearest.hp <= 0) {
+    nearest.respawnTimer = 15;
+    game.defeatEnemy("wolf");
+  }
+}
+
+// ---- input ---------------------------------------------------------------------
+window.addEventListener("keydown", event => {
+  const key = event.key.toLowerCase();
+  keys[key] = true;
+  if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) event.preventDefault();
+  if (game.dialogue.isActive) {
+    if (key === "escape") game.dialogue.close();
+    const index = parseInt(key, 10) - 1;
+    if (index >= 0 && index < game.dialogue.availableChoices.length) game.dialogue.choose(index);
+    return;
+  }
+  if (key === "e") { const near = nearestInteractable(); if (near) near.action(); }
+  if ((key === " " || key === "f") && attackCooldown <= 0) attackNearestWolf();
+  if (key === "q") game.useItem("health_potion");
+});
+window.addEventListener("keyup", event => { keys[event.key.toLowerCase()] = false; });
+
+canvas.addEventListener("click", event => {
+  if (game.dialogue.isActive) return;
+  const rect = canvas.getBoundingClientRect();
+  const px = (event.clientX - rect.left) / rect.width * canvas.width;
+  const py = (event.clientY - rect.top) / rect.height * canvas.height;
+  const wx = px / canvas.width * (2 * WORLD.halfExtent + 2) - WORLD.halfExtent - 1;
+  const wz = (canvas.height - py) / canvas.height * (2 * WORLD.halfExtent + 2) - WORLD.halfExtent - 1;
+  moveTarget = { x: wx, z: wz };
+  pendingAction = null;
+  // Clicking a person / pickup / wolf walks there and acts on arrival.
+  const targets = [
+    { x: WORLD.mira.x, z: WORLD.mira.z, action: () => game.dialogue.start("mira") },
+    { x: WORLD.bram.x, z: WORLD.bram.z, action: () => game.dialogue.start("bram") },
+    { x: WORLD.shrine.x, z: WORLD.shrine.z, action: () => game.interactWith("shrine") },
+    ...pickups().map(p => ({ x: p.x, z: p.z, action: () => game.collectFromNode(p.nodeId, p.item) })),
+    ...wolves.filter(w => w.hp > 0).map(w => ({ x: w.x, z: w.z, wolf: w, action: null })),
+  ];
+  for (const target of targets) {
+    if (Math.hypot(wx - target.x, wz - target.z) < 1.6) {
+      moveTarget = { x: target.x, z: target.z };
+      pendingAction = target.wolf
+        ? () => { if (attackCooldown <= 0) attackNearestWolf(); }
+        : target.action;
+      break;
+    }
+  }
+});
+
+document.getElementById("saveBtn").onclick = () => {
+  game.playerX = player.x; game.playerY = player.z;
+  localStorage.setItem(SAVE_KEY, game.saveToJson());
+  appendLog("Game saved.");
+};
+document.getElementById("loadBtn").onclick = () => {
+  const saved = localStorage.getItem(SAVE_KEY);
+  if (!saved) { appendLog("No saved game found."); return; }
+  try {
+    game.loadFromJson(saved);
+    player.x = game.playerX; player.z = game.playerY;
+    renderStats(); renderQuests(); renderInventory();
+  } catch (error) {
+    appendLog("Save data could not be loaded.");
+  }
+};
+document.getElementById("newBtn").onclick = () => newGame();
+
+// ---- simulation + rendering ------------------------------------------------------
+let lastTime = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+  attackCooldown -= dt;
+  update(dt);
+  draw();
+  requestAnimationFrame(frame);
+}
+
+function update(dt) {
+  updateWolves(dt);
+  const prompt = document.getElementById("prompt");
+  if (game.dialogue.isActive) { prompt.textContent = ""; return; }
+
+  let dx = (keys["d"] || keys["arrowright"] ? 1 : 0) - (keys["a"] || keys["arrowleft"] ? 1 : 0);
+  let dz = (keys["w"] || keys["arrowup"] ? 1 : 0) - (keys["s"] || keys["arrowdown"] ? 1 : 0);
+  if (dx || dz) { moveTarget = null; pendingAction = null; }
+  else if (moveTarget) {
+    const toTarget = { x: moveTarget.x - player.x, z: moveTarget.z - player.z };
+    const length = Math.hypot(toTarget.x, toTarget.z);
+    if (length < 0.35) {
+      moveTarget = null;
+      if (pendingAction) { pendingAction(); pendingAction = null; }
+    } else { dx = toTarget.x / length; dz = toTarget.z / length; }
+  }
+  if (dx || dz) {
+    const length = Math.hypot(dx, dz);
+    player.x = clamp(player.x + dx / length * 5.2 * dt, -WORLD.halfExtent, WORLD.halfExtent);
+    player.z = clamp(player.z + dz / length * 5.2 * dt, -WORLD.halfExtent, WORLD.halfExtent);
+    // Arriving near a pending target triggers it without perfect positioning.
+    if (pendingAction && moveTarget &&
+        Math.hypot(moveTarget.x - player.x, moveTarget.z - player.z) < 1.9) {
+      const action = pendingAction;
+      pendingAction = null; moveTarget = null;
+      action();
+    }
+  }
+  const near = nearestInteractable();
+  prompt.textContent = near ? near.prompt : "WASD move · E interact · Space attack · Q potion";
+}
+
+function updateWolves(dt) {
+  for (const wolf of wolves) {
+    wolf.flash = Math.max(0, wolf.flash - dt);
+    if (wolf.hp <= 0) {
+      wolf.respawnTimer -= dt;
+      if (wolf.respawnTimer <= 0) { wolf.hp = WOLF_MAX_HP; wolf.x = wolf.spawnX; wolf.z = wolf.spawnZ; }
+      continue;
+    }
+    wolf.biteCooldown -= dt;
+    const distanceToPlayer = dist(player, wolf);
+    let target, speed;
+    if (distanceToPlayer < 6 && !game.dialogue.isActive) { target = player; speed = 2.6; }
+    else {
+      wolf.wanderTimer -= dt;
+      if (wolf.wanderTimer <= 0) {
+        wolf.wanderTimer = 2 + Math.random() * 2;
+        wolf.wanderX = wolf.spawnX + (Math.random() * 6 - 3);
+        wolf.wanderZ = wolf.spawnZ + (Math.random() * 6 - 3);
+      }
+      target = { x: wolf.wanderX, z: wolf.wanderZ };
+      speed = 1.1;
+    }
+    const toTarget = { x: target.x - wolf.x, z: target.z - wolf.z };
+    const length = Math.hypot(toTarget.x, toTarget.z);
+    if (length > 0.9) {
+      wolf.x += toTarget.x / length * speed * dt;
+      wolf.z += toTarget.z / length * speed * dt;
+    }
+    if (distanceToPlayer < 1.3 && wolf.biteCooldown <= 0 && !game.dialogue.isActive) {
+      wolf.biteCooldown = 1.1;
+      game.takeHit(WOLF_ATTACK);
+      if (game.stats.isDead) {
+        player.x = WORLD.playerStart.x; player.z = WORLD.playerStart.z;
+        game.stats.heal(Math.floor(game.stats.maxHp / 2));
+        game.emit("statsChanged");
+        appendLog("You wake up back in the village.");
+      }
+    }
+  }
+}
+
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+
+function circle(x, z, radius, color) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(sx(x), sy(z), radius * scale, 0, Math.PI * 2);
+  ctx.fill();
+}
+function label(x, z, text, color = "#ffffff", size = 13) {
+  ctx.fillStyle = color;
+  ctx.font = "600 " + size + "px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(text, sx(x), sy(z));
+}
+function character(x, z, name, body, marker) {
+  circle(x, z, 0.42, body);
+  circle(x, z + 0.32, 0.26, "#f2cc9e");
+  label(x, z + 0.95, name);
+  if (marker) label(x, z + 1.55, marker, "#ffd97a", 22);
+}
+
+function draw() {
+  ctx.fillStyle = "#4d8f43";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  // meadow tint (east) and wolf woods (north)
+  ctx.fillStyle = "rgba(255,217,122,.14)";
+  ctx.fillRect(sx(5), 0, canvas.width - sx(5), sy(-5));
+  ctx.fillStyle = "rgba(20,40,30,.25)";
+  ctx.fillRect(0, 0, canvas.width, sy(7.5));
+  // paths
+  ctx.fillStyle = "#c2ad80";
+  ctx.fillRect(sx(-13), sy(3.1), 26 * scale, 2.2 * scale);
+  ctx.fillRect(sx(-1.1), sy(16), 2.2 * scale, 14 * scale);
+  label(9.5, -4.6, "sunpetal meadow", "rgba(255,255,255,.75)", 12);
+  label(0, 14.6, "north road — wolves", "rgba(255,255,255,.8)", 12);
+
+  for (const [x, z] of WORLD.houses) {
+    ctx.fillStyle = "#e8d9b0";
+    ctx.fillRect(sx(x - 1.7), sy(z + 1.5), 3.4 * scale, 3 * scale);
+    ctx.fillStyle = "#a64d38";
+    ctx.beginPath();
+    ctx.moveTo(sx(x - 2), sy(z + 1.5));
+    ctx.lineTo(sx(x), sy(z + 2.6));
+    ctx.lineTo(sx(x + 2), sy(z + 1.5));
+    ctx.closePath(); ctx.fill();
+  }
+  for (const [x, z] of WORLD.trees) {
+    circle(x, z, 0.85, "#2f7a3d");
+    circle(x, z + 0.15, 0.6, "#3c9950");
+  }
+  // shrine
+  for (let i = 0; i < 5; i++) {
+    const angle = i * Math.PI * 2 / 5;
+    circle(WORLD.shrine.x + Math.cos(angle) * 1.6, WORLD.shrine.z + Math.sin(angle) * 1.6, 0.32, "#8c919e");
+  }
+  circle(WORLD.shrine.x, WORLD.shrine.z, 0.45, "#8fd8ff");
+  label(WORLD.shrine.x, WORLD.shrine.z - 1.3, "shrine", "rgba(255,255,255,.85)", 12);
+
+  for (const pickup of pickups()) {
+    if (pickup.item === "sunpetal") {
+      circle(pickup.x, pickup.z, 0.3, "#ffd23e");
+      circle(pickup.x, pickup.z, 0.14, "#ff9d2e");
+    } else {
+      ctx.save();
+      ctx.translate(sx(pickup.x), sy(pickup.z));
+      ctx.rotate(0.5);
+      ctx.fillStyle = "#8fe8ff";
+      ctx.fillRect(-0.14 * scale, -0.42 * scale, 0.28 * scale, 0.84 * scale);
+      ctx.restore();
+    }
+  }
+
+  const miraMarker = ["petal_errand", "wolf_problem", "shrine_offering"].some(id =>
+    game.quests.stateOf(id) === "ReadyToTurnIn") ? "?" :
+    ["petal_errand", "wolf_problem", "shrine_offering"].some(id =>
+      game.quests.canAccept(id)) ? "!" : null;
+  character(WORLD.mira.x, WORLD.mira.z, "Mira", "#8c4da6", miraMarker);
+  character(WORLD.bram.x, WORLD.bram.z, "Bram", "#735933", null);
+
+  for (const wolf of wolves) {
+    if (wolf.hp <= 0) continue;
+    ctx.fillStyle = wolf.flash > 0 ? "#e8e8f0" : "#6b707d";
+    ctx.beginPath();
+    ctx.ellipse(sx(wolf.x), sy(wolf.z), 0.55 * scale, 0.34 * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
+    circle(wolf.x + 0.5, wolf.z + 0.1, 0.26, wolf.flash > 0 ? "#ffffff" : "#565b66");
+    // hp bar
+    ctx.fillStyle = "rgba(0,0,0,.5)";
+    ctx.fillRect(sx(wolf.x - 0.55), sy(wolf.z + 0.75), 1.1 * scale, 5);
+    ctx.fillStyle = "#d63a4a";
+    ctx.fillRect(sx(wolf.x - 0.55), sy(wolf.z + 0.75), 1.1 * scale * wolf.hp / WOLF_MAX_HP, 5);
+  }
+
+  character(player.x, player.z, "You", "#3373cc", null);
+  // equipped weapon hint
+  const weapon = game.inventory.equippedIn("weapon");
+  if (weapon) {
+    ctx.strokeStyle = weapon === "iron_sword" ? "#dfe6f2" : "#b08954";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(sx(player.x + 0.35), sy(player.z));
+    ctx.lineTo(sx(player.x + 0.95), sy(player.z + 0.55));
+    ctx.stroke();
+  }
+}
+
+newGame();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
